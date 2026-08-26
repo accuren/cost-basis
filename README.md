@@ -1,9 +1,5 @@
 # @accuren/cost-basis
 
-```bash
-npm i @accuren/cost-basis
-```
-
 Cost-basis lot engine: lots opened when you acquire, consumed when you dispose,
 carried untouched when you merely move the position somewhere else.
 
@@ -99,8 +95,40 @@ what this package exists to prevent.
 addresses it knows are yours; an unregistered wallet of your own is
 indistinguishable from a stranger's, and there is a test that says so.
 
-MIT.
+## Contributing
 
----
+Bugs in the arithmetic matter more here than features. If a figure comes out
+wrong, open an issue with the inputs that produced it — a failing test is the
+best possible bug report.
 
-Part of [Accuren](https://accuren.xyz), which keeps the tax record for self-custodied tokenized stocks. The archive is the product; the maths is not, so the maths is public.
+```bash
+pnpm install
+pnpm test        # node --test, no runner
+pnpm typecheck
+```
+
+## Part of a set
+
+Four small libraries that split the work of keeping a tax record for
+self-custodied tokenized stocks. Each stands alone; use one or all four.
+
+| Package | Does |
+|---|---|
+| [`@accuren/multiplier`](https://github.com/accuren/multiplier) | Exact decimals and the multiplier maths |
+| **`@accuren/cost-basis`** | Lot engine, and whether the event was a sale at all — you are here |
+| [`@accuren/fx`](https://github.com/accuren/fx) | Historical rates carrying source and date |
+| [`@accuren/market-hours`](https://github.com/accuren/market-hours) | Sessions, staleness, and weekend exposure |
+
+> **Not on npm yet.** Clone it, or add it as a git dependency, until the
+> first release. `cost-basis` and `fx` depend on `@accuren/multiplier`, so that
+> one gets published first.
+
+**Requirements:** Node 22.18+ (native type stripping). No build step, no
+bundler, no runtime dependencies — the package exports its TypeScript source
+and the tests run on `node --test`.
+
+## Licence
+
+MIT. Part of [Accuren](https://accuren.xyz), which keeps the tax record for
+self-custodied tokenized stocks. The archive is the product; the maths is not,
+so the maths is public.
