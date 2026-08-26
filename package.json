@@ -1,0 +1,38 @@
+{
+  "name": "@accuren/cost-basis",
+  "version": "0.1.0",
+  "description": "Cost-basis lot engine and disposal rules: FIFO, LIFO, average, specific identification \u2014 and whether the event was a sale at all.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test src/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "cost-basis",
+    "tax",
+    "fifo",
+    "lifo",
+    "lot-matching",
+    "disposal",
+    "self-custody"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/accuren/cost-basis.git"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5.9.3"
+  },
+  "packageManager": "pnpm@11.8.0",
+  "dependencies": {
+    "@accuren/multiplier": "^0.1.0"
+  }
+}
