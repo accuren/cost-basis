@@ -9,6 +9,10 @@ import {
   position,
   splitBasis,
   toString,
+  emptyRegistry,
+  classify,
+  replay,
+  unresolved,
   type Lot,
 } from "./index.ts";
 
@@ -114,4 +118,52 @@ test("an empty holding has no unit cost rather than a division by zero", () => {
 
 test("a lot needs a positive quantity", () => {
   assert.throws(() => acquire([], { id: "x", acquired: "2026-01-01", qty: dec("0"), basis: dec("1") }), /positive/);
+});
+
+test("replay turns a classified event stream into lots and disposals", () => {
+  const registry = { ...emptyRegistry(), self: new Set(["0xme", "0xledger"]), lending: new Set(["0xaave"]) };
+  const ev = (from: string, to: string, extra = {}) => ({
+    hash: "0x1", block: 1, from, to, token: "NVDAx", amount: "40", ...extra,
+  });
+
+  const result = replay(
+    lots,
+    [
+      // Moving to your own hardware wallet: nothing realised.
+      { classification: classify(ev("0xme", "0xledger"), registry), qty: dec("120") },
+      // Posting collateral: still not a sale.
+      { classification: classify(ev("0xme", "0xaave"), registry), qty: dec("40") },
+      // Swapping 40 for USDC: this one is.
+      {
+        classification: classify(ev("0xme", "0xdex", { received: { token: "USDC", amount: "6800" } }), registry),
+        qty: dec("40"),
+        proceeds: dec("6800"),
+      },
+    ],
+    "fifo",
+  );
+
+  assert.deepEqual(result.steps.map((s) => s.reason), ["self_transfer", "collateral_post", "swap"]);
+  assert.equal(result.disposals.length, 1);
+  assert.equal(num(position(result.lots).qty), 80);
+  // Only the swap moved basis: 120 held, 40 gone.
+  assert.equal(result.steps[0]?.disposal, null);
+  assert.equal(result.steps[1]?.disposal, null);
+});
+
+test("replay refuses to invent the numbers an event did not carry", () => {
+  const registry = { ...emptyRegistry(), self: new Set(["0xme"]) };
+  const swap = classify(
+    { hash: "0x1", block: 1, from: "0xme", to: "0xdex", token: "NVDAx", amount: "40", received: { token: "USDC", amount: "1" } },
+    registry,
+  );
+  assert.throws(() => replay(lots, [{ classification: swap, qty: dec("40") }], "fifo"), /no proceeds/);
+});
+
+test("unresolved collects the steps a human still owes an answer on", () => {
+  const registry = emptyRegistry();
+  const unknown = classify({ hash: "0x1", block: 1, from: "0xa", to: "0xb", token: "NVDAx", amount: "1" }, registry);
+  const { steps } = replay(lots, [{ classification: unknown, qty: dec("1") }], "fifo");
+  assert.equal(unresolved(steps).length, 1);
+  assert.equal(unresolved(steps)[0]?.reason, "unknown");
 });

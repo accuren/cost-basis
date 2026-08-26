@@ -39,6 +39,11 @@ sale.remaining;             // what is left, with basis moved proportionally
   so it is not taxed twice. Whether it does is jurisdictional, which is why
   this is a separate, deliberate step.
 - `position(lots)` — quantity, basis, and implied unit cost.
+- `replay(lots, events, method)` — run a classified event stream through the
+  engine in order. Acquisitions open lots, disposals consume them, and events
+  that carry basis leave the lots untouched while still recording a step, so a
+  reader can see the position moved rather than wondering why nothing
+  happened. `unresolved(steps)` collects what a human still owes an answer on.
 
 Average-cost disposals multiply before dividing, so no intermediate rounding
 happens: `14000 × 60 / 120` is exactly `7000`, not `116.66666667 × 60`.

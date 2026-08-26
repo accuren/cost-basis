@@ -33,6 +33,8 @@ export type { Dec };
  */
 export * from "./disposal.ts";
 
+import type { Classification, Reason } from "./disposal.ts";
+
 /** Oldest first, newest last, in the order they were acquired. */
 export type Lot = {
   readonly id: string;
@@ -233,3 +235,72 @@ export function position(lots: readonly Lot[]): { qty: Dec; basis: Dec; unitCost
 }
 
 export { dec, toString };
+
+/** One step in a replay: what happened, and what it did to the lots. */
+export type ReplayStep = {
+  readonly index: number;
+  readonly reason: Reason;
+  readonly disposal: Disposal | null;
+  readonly lots: readonly Lot[];
+  /** True when the rules could not classify it and a human still owes an answer. */
+  readonly needsReview: boolean;
+};
+
+export type ReplayInput = {
+  readonly classification: Classification;
+  readonly qty: Dec;
+  /** Required when the classification is a disposal. */
+  readonly proceeds?: Dec;
+  /** Required when the event opens a lot. */
+  readonly lot?: Lot;
+};
+
+/**
+ * Run a classified event stream through the engine, in order.
+ *
+ * This is the glue that was missing: `classify` says what happened and
+ * `dispose` consumes lots, but somebody had to decide which events do what.
+ * Now that decision lives in one place instead of being rewritten by every
+ * caller.
+ *
+ * Events that carry basis (self-transfers, collateral, bridges, wraps) leave
+ * the lots untouched by design — the step is still recorded, so a reader can
+ * see the position moved rather than wondering why nothing happened.
+ */
+export function replay(
+  opening: readonly Lot[],
+  events: readonly ReplayInput[],
+  method: LotMatching,
+): { lots: Lot[]; steps: ReplayStep[]; disposals: Disposal[] } {
+  let lots = [...opening];
+  const steps: ReplayStep[] = [];
+  const disposals: Disposal[] = [];
+
+  events.forEach((event, index) => {
+    const { classification: c } = event;
+    let disposal: Disposal | null = null;
+
+    if (c.reason === "acquisition") {
+      if (!event.lot) throw new TypeError(`event ${index} opens a lot but none was given`);
+      lots = acquire(lots, event.lot);
+    } else if (c.disposal) {
+      if (!event.proceeds) throw new TypeError(`event ${index} is a disposal but has no proceeds`);
+      disposal = dispose(lots, event.qty, event.proceeds, method);
+      lots = [...disposal.remaining];
+      disposals.push(disposal);
+    } else {
+      // Carries basis, or is unknown and therefore treated as not a disposal —
+      // which is the safer default, but still an assumption worth flagging.
+      lots = carry(lots);
+    }
+
+    steps.push({ index, reason: c.reason, disposal, lots: [...lots], needsReview: c.needsReview });
+  });
+
+  return { lots, steps, disposals };
+}
+
+/** Everything in a replay that a human still has to confirm. */
+export function unresolved(steps: readonly ReplayStep[]): ReplayStep[] {
+  return steps.filter((s) => s.needsReview);
+}
